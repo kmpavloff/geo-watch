@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+    name: geo-watch-dist
+    annotations:
+        cert-manager.io/cluster-issuer: "lets-encrypt"
+        nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+    ingressClassName: nginx
+    tls:
+        - hosts:
+              - geo-watch.4qube.ru
+          secretName: geo-watch-prod-tls
+    rules:
+        - host: geo-watch.4qube.ru
+          http:
+              paths:
+                  - path: /
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: geo-watch-dist
+                            port:
+                                name: http

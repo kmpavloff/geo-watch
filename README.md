@@ -18,27 +18,29 @@
 
 ## Установка на Ubuntu (инсталлер)
 
-Нужен Go (версия в `go.mod`; с `GOTOOLCHAIN=auto` нужный toolchain скачается сам) — либо готовый бинарник `./geo-watch` рядом с `install.sh`.
+Инсталлятор скачивает готовый дистрибутив с [geo-watch.4qube.ru](https://geo-watch.4qube.ru), проверяет контрольную сумму и ставит службу — Go и исходники не нужны:
 
 ```sh
-git clone <репозиторий> geo-watch && cd geo-watch
-sudo ./install.sh                                   # собрать, поставить как службу, запустить
-sudo ./install.sh --listen 0.0.0.0:8080 --auth admin:пароль --enable-conntrack
+curl -fsSL https://geo-watch.4qube.ru/install.sh | sudo bash
+curl -fsSL https://geo-watch.4qube.ru/install.sh | sudo bash -s -- --listen 0.0.0.0:8080 --auth admin:пароль --enable-conntrack
 ```
+
+Другая версия или зеркало — `--version v1.2.0`, `--url https://…`; полный список параметров — `install.sh -h`. Архив, скачанный вручную (с сайта или из [Releases](https://github.com/kmpavloff/geo-watch/releases)), достаточно распаковать и запустить `sudo ./install.sh --local` из распакованного каталога. Так же ставится локальная сборка: `make build && sudo ./install.sh --local` из репозитория.
 
 Что делает `install.sh`:
 
-1. Собирает статический бинарник (`CGO_ENABLED=0`) и ставит в `/usr/local/bin/geo-watch`.
-2. Создаёт системного пользователя `geo-watch` без входа в систему и каталог `/var/lib/geo-watch`.
-3. Ставит юнит `packaging/geo-watch.service`, пишет настройки в `/etc/default/geo-watch`, README — в `/usr/local/share/doc/geo-watch/`.
-4. Включает и перезапускает службу, ждёт ответа отчёта и показывает, какой источник событий выбран.
+1. Определяет архитектуру (`amd64` или `arm64`), скачивает архив `geo-watch_<версия>_linux_<арх>.tar.gz` и проверяет его по SHA-256.
+2. Ставит бинарник в `/usr/local/bin/geo-watch`.
+3. Создаёт системного пользователя `geo-watch` без входа в систему и каталог `/var/lib/geo-watch`.
+4. Ставит юнит `packaging/geo-watch.service`, пишет настройки в `/etc/default/geo-watch`, README — в `/usr/local/share/doc/geo-watch/`.
+5. Включает и перезапускает службу, ждёт ответа отчёта и показывает, какой источник событий выбран.
 
 Повторный запуск обновляет бинарник и юнит, существующий `/etc/default/geo-watch` не трогает (флаги `--listen`, `--auth`, `--enable-conntrack`, `--args` обновляют и его).
 
 ```sh
 sudo ./install.sh --uninstall              # удалить службу, данные остаются
 sudo ./install.sh --uninstall --purge      # вместе с данными, настройками и пользователем
-sudo ./install.sh --root /tmp/root --no-build   # только разложить файлы под каталог (для пакета)
+sudo ./install.sh --root /tmp/root --local # только разложить файлы под каталог (для пакета)
 ```
 
 Без root и без службы: `go build -o geo-watch . && ./geo-watch` — будет режим опроса `/proc` и отчёт на `http://127.0.0.1:8080`.
@@ -133,10 +135,33 @@ sudo ./geo-watch -geo mmdb -geo-db /var/lib/geo-watch/GeoLite2-City.mmdb
 * При первом включении conntrack уже открытые соединения попадут в журнал как новые (ядро подхватывает существующие потоки) — это разовый эффект.
 * `-auth` с пробелами или кавычками в пароле через systemd не передать через `GEO_WATCH_ARGS`, поэтому пароль службы задаётся отдельной переменной `GEO_WATCH_AUTH`.
 
+## Дистрибутив и релиз
+
+`make dist` собирает `dist/` — это и есть публикуемый дистрибутив:
+
+| Файл | Что внутри |
+|---|---|
+| `VERSION` | текущая версия — тег git; инсталлятор читает его первым |
+| `install.sh` | сам инсталлятор |
+| `geo-watch_<версия>_linux_amd64.tar.gz`, `geo-watch_<версия>_linux_arm64.tar.gz` | бинарник, `install.sh`, `README.md` и `packaging/` |
+| `geo-watch_<версия>_checksums.txt` | SHA-256 архивов и `install.sh` |
+
+Тег `v*` запускает `.github/workflows/release.yml`: тесты, `make dist`, GitHub Release с содержимым `dist/` и образ сайта раздачи в `ghcr.io/kmpavloff/geo-watch-dist` (тег релиза и `latest`).
+
+Сайт [geo-watch.4qube.ru](https://geo-watch.4qube.ru) — nginx в кластере microk8s; манифесты в `k8s-deploy/` (kustomize: `base/` и `overlays/prod`). Образ собирается из `dist/` (`make image`: `nginx-unprivileged` плюс слой с файлами) и хранится в реестре кластера, поэтому публикуется с рабочей машины, где есть `crane` и доступ к кластеру:
+
+```sh
+git checkout v1.2.0
+make deploy      # make dist → образ → push в реестр → kubectl apply -k → ожидание готовности
+```
+
+`make deploy` записывает версию в `k8s-deploy/overlays/prod/kustomization.yaml` — закоммитьте её вместе с релизом. Правка настроек nginx (`base/configmap.yaml`) подхватывается после `kubectl -n geo-watch-prod rollout restart deployment/geo-watch-dist`; убрать сайт из кластера: `kubectl delete -k k8s-deploy/overlays/prod/`.
+
 ## Разработка
 
 ```sh
-go test ./...                                 # юнит-тесты
+make test                                     # go vet + юнит-тесты
+make build                                    # ./geo-watch под эту машину
 GEO_WATCH_ONLINE=1 go test ./internal/geo -run TestIPAPIOnline   # проверка ip-api.com
 ```
 

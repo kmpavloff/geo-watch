@@ -1,0 +1,52 @@
+# Релиз по тегу v*: тесты → дистрибутив (make dist) → GitHub Release с содержимым dist/
+# и образ сайта раздачи в ghcr.io/<владелец>/geo-watch-dist.
+name: Release
+
+on:
+    push:
+        tags:
+            - 'v*'
+
+permissions:
+    contents: read
+
+jobs:
+    release:
+        name: Build and publish
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write # создать релиз
+            packages: write # отправить образ в GHCR
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0 # версия — git describe, нужны теги
+
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+
+            - name: Test
+              run: make test
+
+            - name: Install crane
+              run: curl -fsSL https://github.com/google/go-containerregistry/releases/latest/download/go-containerregistry_Linux_x86_64.tar.gz | tar -xzf - crane
+
+            - name: Build distribution and image
+              run: make image
+
+            - name: Push image to GHCR
+              env:
+                  CRANE_USERNAME: ${{ github.actor }}
+                  CRANE_PASSWORD: ${{ github.token }}
+                  IMAGE: ghcr.io/${{ github.repository }}-dist
+                  TAG: ${{ github.ref_name }}
+              run: |
+                  echo "$CRANE_PASSWORD" | crane auth login ghcr.io -u "$CRANE_USERNAME" --password-stdin
+                  crane push build/image.tar "$IMAGE:$TAG"
+                  crane tag "$IMAGE:$TAG" latest
+
+            - name: Create GitHub Release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes

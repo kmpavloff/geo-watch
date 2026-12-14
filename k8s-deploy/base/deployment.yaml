@@ -1,0 +1,83 @@
+# Сайт раздачи дистрибутива geo-watch: nginx отдаёт содержимое образа
+# (make image: nginx-unprivileged + слой с dist/), конфигурация — из ConfigMap.
+#
+# Образ лежит в реестре кластера, тег задаёт overlays/<env>/kustomization.yaml (make deploy).
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: geo-watch-dist
+    labels:
+        app.kubernetes.io/name: geo-watch-dist
+spec:
+    replicas: 1
+
+    selector:
+        matchLabels:
+            app: geo-watch-dist
+
+    template:
+        metadata:
+            labels:
+                app: geo-watch-dist
+
+        spec:
+            # nginx-unprivileged работает от uid 101 и слушает 8080
+            securityContext:
+                runAsNonRoot: true
+                runAsUser: 101
+                runAsGroup: 101
+                seccompProfile:
+                    type: RuntimeDefault
+
+            containers:
+                - name: nginx
+                  image: localhost:32000/geo-watch-dist:latest
+                  imagePullPolicy: Always
+
+                  ports:
+                      - name: http
+                        containerPort: 8080
+                        protocol: TCP
+
+                  volumeMounts:
+                      - name: config
+                        mountPath: /etc/nginx/conf.d/default.conf
+                        subPath: default.conf
+                        readOnly: true
+                      # pid и временные файлы nginx-unprivileged — в /tmp
+                      - name: tmp
+                        mountPath: /tmp
+
+                  readinessProbe:
+                      httpGet:
+                          path: /VERSION
+                          port: http
+                      periodSeconds: 10
+
+                  livenessProbe:
+                      httpGet:
+                          path: /VERSION
+                          port: http
+                      periodSeconds: 30
+
+                  resources:
+                      requests:
+                          cpu: 10m
+                          memory: 16Mi
+                      limits:
+                          cpu: 100m
+                          memory: 64Mi
+
+                  securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                          drop: ["ALL"]
+
+            volumes:
+                - name: config
+                  configMap:
+                      name: geo-watch-dist
+                - name: tmp
+                  emptyDir: {}

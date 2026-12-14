@@ -2,4 +2,5 @@
 /data/
 *.mmdb
 .empryo/
-/geo-watch
+/dist/
+/build/

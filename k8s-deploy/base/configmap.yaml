@@ -1,0 +1,36 @@
+# Настройки сайта раздачи. Файлы отдаёт образ, здесь только поведение nginx.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: geo-watch-dist
+    labels:
+        app.kubernetes.io/name: geo-watch-dist
+data:
+    default.conf: |
+        server {
+            listen 8080;
+            server_name _;
+            server_tokens off;
+            root /usr/share/nginx/html;
+            autoindex on;
+            # В образе остаётся стандартный index.html nginx; файла «_» нет, поэтому корень — листинг.
+            index _;
+
+            # Архивы — application/gzip, всё остальное (install.sh, VERSION, контрольные суммы) — текст:
+            # файл без расширения получает default_type. Своя таблица типов заменяет таблицу nginx целиком.
+            default_type text/plain;
+            charset utf-8;
+            types {
+                application/gzip gz;
+            }
+
+            location / {
+                # VERSION и install.sh меняются с каждым релизом — не кэшировать.
+                add_header Cache-Control "no-cache";
+            }
+
+            location ~ \.tar\.gz$ {
+                # Имя архива содержит версию — файл неизменяем.
+                add_header Cache-Control "public, max-age=31536000, immutable";
+            }
+        }
