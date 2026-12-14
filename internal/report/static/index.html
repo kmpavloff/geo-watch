@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>geo-watch — входящие соединения</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo"></span>geo-watch <span class="sub">входящие соединения</span></div>
+  <div class="pills">
+    <span class="pill" id="pill-live"><i class="dot"></i><span id="live-text">подключение…</span></span>
+    <span class="pill" id="pill-backend">источник: …</span>
+    <span class="pill" id="pill-geo">геолокация: …</span>
+    <span class="pill" id="pill-uptime">uptime …</span>
+  </div>
+  <div class="ranges" id="ranges">
+    <button data-range="1h">1 час</button>
+    <button data-range="24h" class="active">24 часа</button>
+    <button data-range="7d">7 дней</button>
+    <button data-range="30d">30 дней</button>
+  </div>
+</header>
+
+<section class="stats" id="stats"></section>
+
+<section class="grid">
+  <div class="card map-card">
+    <div class="card-head">
+      <h2>Карта источников</h2>
+      <div class="tools"><span class="muted" id="map-count"></span><button id="map-fit" class="btn">Показать все</button></div>
+    </div>
+    <div id="map"></div>
+  </div>
+  <div class="col">
+    <div class="card"><div class="card-head"><h2>Страны и сети</h2></div><div id="countries" class="list"></div></div>
+    <div class="card"><div class="card-head"><h2>Адреса</h2><span class="muted">за период</span></div><div id="topips" class="list"></div></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Соединения по времени</h2><div id="legend" class="legend"></div></div>
+  <div id="timeline" class="timeline"></div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Журнал соединений</h2>
+    <div class="tools wrap">
+      <input id="f-q" class="input" placeholder="Поиск: IP, страна, город, ISP, процесс, порт…">
+      <select id="f-proto" class="input"><option value="">Все протоколы</option><option value="tcp">TCP</option><option value="udp">UDP</option><option value="icmp">ICMP</option></select>
+      <select id="f-scope" class="input"><option value="">Все адреса</option><option value="public">Публичные</option><option value="private">Частные</option><option value="loopback">Loopback</option></select>
+      <label class="chk"><input type="checkbox" id="f-live" checked> новые сверху</label>
+    </div>
+  </div>
+  <div class="table-wrap">
+  <table class="table" id="events">
+    <thead><tr><th>Время</th><th>Откуда</th><th>Порт →</th><th>Протокол</th><th>Страна / город</th><th>ISP / организация</th><th>Процесс</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  </div>
+  <div class="more"><span class="muted" id="events-total"></span><button id="more" class="btn">Показать ещё</button></div>
+</section>
+
+<footer class="foot muted">geo-watch · данные обновляются в реальном времени (SSE) · карта © OpenStreetMap contributors, © CARTO</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

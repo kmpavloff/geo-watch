@@ -1,0 +1,48 @@
+[Unit]
+Description=geo-watch — monitor of incoming connections with geolocation and HTML report
+Documentation=file:/usr/local/share/doc/geo-watch/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=geo-watch
+Group=geo-watch
+# Параметры — в /etc/default/geo-watch (GEO_WATCH_ARGS, GEO_WATCH_AUTH).
+EnvironmentFile=-/etc/default/geo-watch
+ExecStart=/usr/local/bin/geo-watch -data /var/lib/geo-watch $GEO_WATCH_ARGS
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+# Служба работает от отдельного системного пользователя, а не от root.
+# CAP_NET_ADMIN — подписка на события conntrack и пустое nft-правило (-enable-conntrack);
+# без него утилита сама перейдёт на опрос /proc/net/tcp.
+# CAP_SYS_PTRACE — чтение /proc/<pid>/fd чужих процессов (имена служб-слушателей).
+AmbientCapabilities=CAP_NET_ADMIN CAP_SYS_PTRACE
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_PTRACE
+NoNewPrivileges=yes
+
+# Изоляция: всё чтение /proc и сети сохраняется, запись — только в каталог данных.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/geo-watch
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=~@clock @debug @module @mount @obsolete @raw-io @reboot @swap @privileged
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
